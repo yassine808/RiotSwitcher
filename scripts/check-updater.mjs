@@ -75,7 +75,7 @@ try {
 // 2. The feed is the public GitHub release of this repository.
 const pkg = JSON.parse(read("package.json"));
 const feedSource = read("src/main/updateFeed.ts");
-const feedUrl = feedSource.match(/DEFAULT_FEED_URL\s*=\s*"([^"]+)"/)?.[1] ?? null;
+const feedUrl = /DEFAULT_FEED_URL\s*=\s*"([^"]+)"/.exec(feedSource)?.[1] ?? null;
 const repoMatch = (pkg.repository?.url ?? "").match(/github\.com[/:]([^/]+)\/([^/.]+?)(?:\.git)?$/);
 const owner = repoMatch?.[1] ?? null;
 const repo = repoMatch?.[2] ?? null;

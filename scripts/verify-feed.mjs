@@ -58,7 +58,7 @@ function withoutTrailingSlashes(url) {
 /** The feed base, read from the source of truth the app ships. */
 function feedBase() {
   const source = readFileSync(join(ROOT, "src", "main", "updateFeed.ts"), "utf8");
-  const match = source.match(/DEFAULT_FEED_URL\s*=\s*"([^"]+)"/);
+  const match = /DEFAULT_FEED_URL\s*=\s*"([^"]+)"/.exec(source);
   if (!match) {
     console.error("[verify-feed] cannot read DEFAULT_FEED_URL from src/main/updateFeed.ts");
     process.exit(1);

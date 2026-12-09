@@ -48,7 +48,7 @@ function digest(path, algorithm, encoding) {
 
 function feedUrl() {
   const source = readFileSync(join(ROOT, "src", "main", "updateFeed.ts"), "utf8");
-  const match = source.match(/DEFAULT_FEED_URL\s*=\s*"([^"]+)"/);
+  const match = /DEFAULT_FEED_URL\s*=\s*"([^"]+)"/.exec(source);
   if (!match) {
     problems.push("cannot read DEFAULT_FEED_URL from src/main/updateFeed.ts");
     return null;
@@ -138,7 +138,7 @@ if (url) {
 const ymlPath = join(RELEASE_DIR, "latest.yml");
 if (check(existsSync(ymlPath), "release/latest.yml is missing", "release/latest.yml found")) {
   const text = readFileSync(ymlPath, "utf8");
-  const declared = text.match(/^version:\s*(\S+)\s*$/m)?.[1];
+  const declared = /^version:\s*(\S+)\s*$/m.exec(text)?.[1];
   check(
     declared === current,
     `latest.yml declares ${declared}, package.json says ${current}`,

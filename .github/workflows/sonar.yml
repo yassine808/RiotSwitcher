@@ -61,8 +61,9 @@ jobs:
         run: echo "APP_VERSION=$(node -p 'require("./package.json").version')" >> "$GITHUB_ENV"
       - name: JavaScript coverage
         # Writes coverage/lcov.info, read by sonar.javascript.lcov.reportPaths.
-        # No display needed: jsdom tests only.
-        run: npx vitest run --coverage
+        # No display needed: jsdom tests only. Runs through the npm script so
+        # vitest is the pinned devDependency, never an npx on-demand install.
+        run: npm run test:coverage
       - name: Python coverage
         # coverage/ already exists from the Vitest step above.
         run: python -m pytest tests/ --cov=src/backend --cov-report=xml:coverage/python-coverage.xml --cov-report=term

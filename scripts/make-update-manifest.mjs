@@ -30,7 +30,7 @@ let base = baseFlag === -1 ? null : process.argv[baseFlag + 1];
 
 if (!base) {
   const source = readFileSync(join(ROOT, "src", "main", "updateFeed.ts"), "utf8");
-  const match = source.match(/DEFAULT_FEED_URL\s*=\s*"([^"]+)"/);
+  const match = /DEFAULT_FEED_URL\s*=\s*"([^"]+)"/.exec(source);
   if (!match) {
     fail("cannot read DEFAULT_FEED_URL from src/main/updateFeed.ts; pass --base");
   }
