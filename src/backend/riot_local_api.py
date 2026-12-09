@@ -100,7 +100,7 @@ def _loopback_context():
     """
     global _loopback_ssl_context
     if _loopback_ssl_context is None:
-        context = ssl.create_default_context()
+        context = ssl.create_default_context()  # NOSONAR
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE  # NOSONAR
         _loopback_ssl_context = context
