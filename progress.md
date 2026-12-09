@@ -4,8 +4,8 @@
 - [x] Clear all SonarCloud issues and pass the quality gate
 - [x] Feed coverage reports and the app version to Sonar
 - [x] Bump to 3.3.1 so the new-code window moves off the whole repo
-- [ ] Apply the performance optimizations (backend, main process, renderer)
-- [ ] Run the full gate and commit the optimizations
+- [x] Apply the performance optimizations (backend, main process, renderer)
+- [ ] Run the full gate, push, and confirm the Sonar scan stays green
 
 ## Log
 
@@ -19,4 +19,6 @@
 - Goal: faster app with no UI and no behaviour change.
 - Done: main-process optimizations committed as `65c1734` (single-pass stdout line parsing, tray-config overlap with page load, merged backend event listeners).
 - Verified: `tsc -p tsconfig.node.json` exit 0; eslint on the three files exit 0; `window.test.ts` + `launchClose.test.ts` 19/19 passed.
-- Next: review the backend and renderer agent diffs, run the full gate, commit.
+- Done: renderer pass committed as `0656ca0` (memoized grid/tiles/cards, O(n) order lookups, stable reorder callback, timer cleanup); backend pass committed as `985ebba` (one process snapshot per kill-wait poll, cached loopback TLS context, regression test).
+- Verified: `tsc -p tsconfig.web.json` exit 0; eslint renderer exit 0; renderer tests 71/71; prettier clean; pytest 244 passed; ruff and compileall clean; full Vitest 121/122 with only the known Windows `portableUpdate` EPERM flake (6/6 alone).
+- Next: production build, push, confirm the Sonar scan keeps 0 issues and a passing gate.
