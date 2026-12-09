@@ -233,10 +233,16 @@ def wait_until_all_dead(timeout_s=KILL_TIMEOUT_S):
 
 
 def wait_until_dead(names, timeout_s=KILL_TIMEOUT_S):
-    """Poll until the given process names are gone or the timeout elapses."""
+    """Poll until the given process names are gone or the timeout elapses.
+
+    One snapshot answers every name per poll. Asking ``is_running`` per name
+    opened a separate Toolhelp snapshot each time, so waiting on the three Riot
+    Client names cost three kernel enumerations every 200 ms.
+    """
+    wanted = {(name or "").lower() for name in names}
     elapsed = 0.0
     while elapsed < timeout_s:
-        if not any(is_running(name) for name in names):
+        if not (wanted & _running_names()):
             return True
         time.sleep(POLL_INTERVAL_S)
         elapsed += POLL_INTERVAL_S

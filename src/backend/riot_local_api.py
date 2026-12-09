@@ -81,6 +81,32 @@ def read_credentials(path=None, client_pid=None):
     return port, password
 
 
+_loopback_ssl_context = None
+
+
+def _loopback_context():
+    """Return the shared TLS context for the loopback API.
+
+    Riot's local API answers on loopback with a certificate generated for the
+    local install, which no public CA signs: hostname verification against
+    127.0.0.1 would reject every call. The socket never leaves the machine and
+    every request carries the lockfile token, which is the real authenticator.
+
+    Built once because ``ssl.create_default_context`` reads the Windows
+    certificate store (tens of milliseconds here) and the launch watchdog polls
+    this API five times a second. An ``SSLContext`` carries no per-request
+    state and is safe to share across threads. A failed build is not cached:
+    the next call retries, exactly as a per-request context did.
+    """
+    global _loopback_ssl_context
+    if _loopback_ssl_context is None:
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE  # NOSONAR
+        _loopback_ssl_context = context
+    return _loopback_ssl_context
+
+
 def _request(port, password, path, method="GET", timeout=REQUEST_TIMEOUT_S):
     """Call the loopback API. Returns ``(status, body_text)``; ``0`` on failure."""
     token = base64.b64encode(f"riot:{password}".encode()).decode()
@@ -97,13 +123,7 @@ def _request(port, password, path, method="GET", timeout=REQUEST_TIMEOUT_S):
         headers=headers,
         method=method,
     )
-    # Riot's local API answers on loopback with a certificate generated for the
-    # local install, which no public CA signs: hostname verification against
-    # 127.0.0.1 would reject every call. The socket never leaves the machine and
-    # every request carries the lockfile token, which is the real authenticator.
-    context = ssl.create_default_context()  # NOSONAR
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE  # NOSONAR
+    context = _loopback_context()
     try:
         with urllib.request.urlopen(request, context=context, timeout=timeout) as response:
             return response.status, response.read().decode("utf-8", "replace")

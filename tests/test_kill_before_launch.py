@@ -28,6 +28,8 @@ import riot_processes as rp  # noqa: E402
 # tests/conftest.py disarms `kill_all` for every test; keep the real one here so
 # the handle-collection behaviour can be exercised without touching taskkill.
 _REAL_KILL_ALL = rp.kill_all
+# Same for the kill wait: conftest stubs it, but its snapshot use is tested here.
+_REAL_WAIT_UNTIL_DEAD = rp.wait_until_dead
 
 
 class TestKillAndWait(unittest.TestCase):
@@ -70,6 +72,28 @@ class TestKillAndWait(unittest.TestCase):
 
         self.assertEqual(procs, [fake])
         self.assertEqual(popen.call_count, 1)
+
+    def test_wait_until_dead_takes_one_snapshot_per_poll(self):
+        """Every name is answered from one process snapshot per poll.
+
+        Asking ``is_running`` per name opened a separate Toolhelp snapshot for
+        each, so waiting on the three Riot Client names cost three kernel
+        enumerations every 200 ms.
+        """
+        calls = []
+
+        def fake_names():
+            calls.append(1)
+            return {"python.exe"}
+
+        with mock.patch.object(rp, "_running_names", side_effect=fake_names), \
+                mock.patch.object(rp.time, "sleep"):
+            alive = _REAL_WAIT_UNTIL_DEAD(
+                ["gone.exe", "python.exe", "also-gone.exe"], timeout_s=0.2
+            )
+
+        self.assertFalse(alive)
+        self.assertEqual(1, len(calls))
 
     def test_shutdown_stop_uses_kill_and_wait(self):
         with mock.patch.object(rp, "kill_and_wait", return_value=True) as kill_and_wait:
