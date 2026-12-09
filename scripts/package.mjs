@@ -39,7 +39,7 @@ if (certificate) {
   args.push(...electronBuilderSigningArgs(certificate));
 } else {
   console.log(
-    "Code signing: no certificate in Cert:\\CurrentUser\\My, building unsigned (docs/SIGNING.md)",
+    String.raw`Code signing: no certificate in Cert:\CurrentUser\My, building unsigned (docs/SIGNING.md)`,
   );
 }
 

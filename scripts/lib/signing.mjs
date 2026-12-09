@@ -20,8 +20,24 @@ import { join } from "node:path";
 import { runPowerShell } from "./powershell.mjs";
 
 const TIMESTAMP_URLS = [
-  "http://timestamp.digicert.com",
-  "http://timestamp.sectigo.com",
+  "https://timestamp.digicert.com",
+  "https://timestamp.sectigo.com",
+];
+
+// Windows SDK `bin` folders, checked in order; PATH is never consulted. The
+// environment variables cover custom install locations, the literal paths the
+// standard ones.
+const WINDOWS_KIT_BIN_DIRS = [
+  ...new Set(
+    [
+      process.env["ProgramFiles(x86)"],
+      process.env.ProgramFiles,
+      String.raw`C:\Program Files (x86)`,
+      String.raw`C:\Program Files`,
+    ]
+      .filter(Boolean)
+      .map((root) => join(root, "Windows Kits", "10", "bin")),
+  ),
 ];
 
 function env(name) {
@@ -102,25 +118,9 @@ export function electronBuilderSigningArgs(certificate) {
   return args;
 }
 
-/** `signtool.exe` from PATH or the newest Windows SDK. */
+/** The newest `signtool.exe` installed by a Windows SDK, never resolved through PATH. */
 export function findSignTool() {
-  try {
-    const fromPath = execFileSync("where.exe", ["signtool.exe"], {
-      encoding: "utf8",
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (fromPath) return fromPath.split(/\r?\n/)[0];
-  } catch {
-    // not on PATH; fall through to the SDK
-  }
-
-  for (const root of [
-    process.env["ProgramFiles(x86)"],
-    process.env.ProgramFiles,
-  ]) {
-    if (!root) continue;
-    const bin = join(root, "Windows Kits", "10", "bin");
+  for (const bin of WINDOWS_KIT_BIN_DIRS) {
     if (!existsSync(bin)) continue;
     const versions = readdirSync(bin)
       .filter((name) => /^\d+\.\d+/.test(name))
@@ -130,9 +130,7 @@ export function findSignTool() {
       if (existsSync(candidate)) return candidate;
     }
   }
-  throw new Error(
-    "signtool.exe was not found. Install the Windows SDK or add signtool to PATH.",
-  );
+  throw new Error("signtool.exe was not found. Install the Windows SDK (Windows Kits 10).");
 }
 
 function runSignTool(args) {
