@@ -102,14 +102,14 @@ function setup(): void {
       // Register before start(): backend_ready can arrive on the first stdout
       // chunk, and the pending profile must not be dropped.
       python.onEvent((event) => {
-        if (event !== "backend_ready" || !pendingProfileLaunch) return;
-        const profile = pendingProfileLaunch;
-        pendingProfileLaunch = "";
-        launchProfile(profile);
-      });
-      // The product watchdog has let go of the launch; CloseAfterLaunch may exit.
-      python.onEvent((event) => {
-        if (event === "launch_armed") closeAfterLaunch.launchArmed();
+        if (event === "backend_ready" && pendingProfileLaunch) {
+          const profile = pendingProfileLaunch;
+          pendingProfileLaunch = "";
+          launchProfile(profile);
+        } else if (event === "launch_armed") {
+          // The product watchdog has let go of the launch; CloseAfterLaunch may exit.
+          closeAfterLaunch.launchArmed();
+        }
       });
       python.start();
 

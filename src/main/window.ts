@@ -154,6 +154,11 @@ export async function createAppWindow(python: PythonBridge, callbacks: WindowCal
     else trayConfig.minimizeToTray = value;
   };
 
+  // Ask the backend now so this round trip runs alongside the page load
+  // instead of after it. The answer is still applied at the same point below,
+  // after the close/minimize listeners exist and the window is revealed.
+  const trayConfigPromise = readTrayConfig(python);
+
   // A rejected load must not abort the rest of start-up: the window is already
   // created, so show it and let the renderer report the failure in its own UI.
   try {
@@ -169,7 +174,7 @@ export async function createAppWindow(python: PythonBridge, callbacks: WindowCal
   clearTimeout(showFallback);
   reveal();
 
-  const storedTrayConfig = await readTrayConfig(python);
+  const storedTrayConfig = await trayConfigPromise;
   trayConfig.closeToTray = storedTrayConfig.closeToTray;
   trayConfig.minimizeToTray = storedTrayConfig.minimizeToTray;
 

@@ -94,8 +94,7 @@ export class PythonBridge extends EventEmitter {
     });
 
     this.process.stdout?.on("data", (chunk: Buffer) => {
-      this.buffer += chunk.toString();
-      this.processBuffer();
+      this.processBuffer(chunk.toString());
     });
 
     this.process.stderr?.on("data", (chunk: Buffer) => {
@@ -174,11 +173,21 @@ export class PythonBridge extends EventEmitter {
     });
   }
 
-  private processBuffer(): void {
-    const lines = this.buffer.split("\n");
-    this.buffer = lines.pop() ?? "";
+  private processBuffer(chunk: string): void {
+    // Complete lines are consumed on every call, so the buffer never holds a
+    // newline between calls: only the new chunk can add one. Scanning just the
+    // chunk keeps a large JSON payload linear instead of rescanning the partial
+    // line from the start on every data event.
+    const chunkStart = this.buffer.length;
+    this.buffer += chunk;
+    const newlineInChunk = chunk.lastIndexOf("\n");
+    if (newlineInChunk === -1) return;
 
-    for (const line of lines) {
+    const lineEnd = chunkStart + newlineInChunk;
+    const complete = this.buffer.slice(0, lineEnd);
+    this.buffer = this.buffer.slice(lineEnd + 1);
+
+    for (const line of complete.split("\n")) {
       if (!line.trim()) continue;
       try {
         const parsed = JSON.parse(line);
