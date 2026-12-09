@@ -5,7 +5,7 @@
 - [x] Feed coverage reports and the app version to Sonar
 - [x] Bump to 3.3.1 so the new-code window moves off the whole repo
 - [x] Apply the performance optimizations (backend, main process, renderer)
-- [ ] Run the full gate, push, and confirm the Sonar scan stays green
+- [x] Run the full gate, push, and confirm the Sonar scan stays green
 
 ## Log
 
@@ -28,3 +28,9 @@
 - Done: restored `# NOSONAR` on `ssl.create_default_context()` on the line Sonar reports for `python:S5527`; added tests for the optimized paths (stdout chunk parsing, HomeView reorder, picker/card timers, agent sorting, grid live-order preview).
 - Verified: targeted coverage shows 0 uncovered new lines in the six changed source files; `typecheck`, `lint`, `format:check`, `ruff`, `compileall` exit 0; `pytest` 244 passed; targeted Vitest 38/38.
 - Next: push and confirm the Sonar scan keeps 0 issues with a passing gate.
+
+### 2026-12-09 — Sonar gate green after the performance pass
+- Goal: confirm the pushed performance work keeps the gate green.
+- Done: SonarCloud analysis of `1ee5325` finished; Updater gate passed too.
+- Verified: quality gate `Passed`; `sonar list issues` total 0; new-code coverage 93.4% (threshold 80), overall 54.6%; 0 bugs, 0 vulnerabilities, 0 code smells, 0 hotspots; new-code ratings A/A.
+- Next: none, Sonar and performance work complete.
