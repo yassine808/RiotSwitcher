@@ -6,8 +6,11 @@ name: SonarQube
 # silently replaced by the GitHub app.
 #
 # The quality gate itself stays on the SonarCloud dashboard. It is not enforced
-# here yet: the gate requires 80% coverage on new code and the project does not
-# produce a coverage report, so enforcing it would fail every run at 0%.
+# here yet, but the scan now reads real coverage: Vitest writes lcov and
+# pytest-cov writes the Python XML report, both under coverage/ (see
+# sonar-project.properties). A test failure stops the job before the scan: with
+# Vitest's default reportOnFailure=false a failed run emits no lcov at all, so
+# scanning anyway would publish 0% new-code coverage and hide the failure.
 on:
   push:
     branches: [main]
@@ -24,12 +27,45 @@ concurrency:
 jobs:
   sonar:
     name: SonarQube Cloud
-    runs-on: ubuntu-latest
+    # Python 3.9 is the app's floor (AGENTS.md) and setup-python has no 3.9
+    # builds for ubuntu-26.04, which ubuntu-latest now resolves to. Same pin as
+    # the Python job in ci.yml.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
           # Full history so the scanner can blame lines and compute new code.
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          # Keep in step with the engines.node floor in package.json.
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - name: Install JavaScript dependencies
+        # The suite mocks Electron, so the binary download is not needed here.
+        run: npm ci --ignore-scripts
+      - name: Install Python dependencies
+        # requirements.txt is required too: tests/test_regressions.py imports
+        # main, which imports agent_database, which imports cryptography.
+        # Quoted: the bare ":all:" contains a space-colon, which YAML reads as
+        # a nested mapping and rejects. --only-binary avoids a Rust build.
+        run: "pip install --only-binary :all: -r requirements.txt -r requirements-dev.txt" # NOSONAR
+      - name: Export the app version
+        # sonar-project.properties reads ${env.APP_VERSION}. The dashboard's
+        # new-code period is "previous version", so without a version on every
+        # analysis the boundary never moves and the entire repository is new
+        # code forever: the 80% coverage condition could never be met.
+        run: echo "APP_VERSION=$(node -p 'require("./package.json").version')" >> "$GITHUB_ENV"
+      - name: JavaScript coverage
+        # Writes coverage/lcov.info, read by sonar.javascript.lcov.reportPaths.
+        # No display needed: jsdom tests only.
+        run: npx vitest run --coverage
+      - name: Python coverage
+        # coverage/ already exists from the Vitest step above.
+        run: python -m pytest tests/ --cov=src/backend --cov-report=xml:coverage/python-coverage.xml --cov-report=term
       - name: Scan
         # Pinned by commit (v8.5.1): a moved tag would change what runs here.
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16

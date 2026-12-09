@@ -12,3 +12,10 @@
 
 ruff==0.16.0
 pytest==8.4.2
+# pytest-cov 7.1.0 still supports Python 3.9 and only requires pytest>=7, so it
+# pairs with the pytest pin above. coverage.py itself is not pinned here: it
+# arrives transitively as coverage[toml]>=7.10.6, and pip resolves the newest
+# release that supports the running interpreter (7.10.7 on the 3.9 CI runner,
+# newer on newer local Pythons). The XML report shape Sonar reads is stable
+# across those versions.
+pytest-cov==7.1.0
