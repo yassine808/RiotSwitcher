@@ -87,75 +87,78 @@ function setup(): void {
     if (profile) launchProfile(profile);
   });
 
-  app.whenReady().then(async () => {
-    // Keep the Windows taskbar button on the RiotSwitcher identity instead of
-    // inheriting Electron's default icon/AppUserModelID.
-    if (process.platform === "win32") app.setAppUserModelId("com.riotswitcher.app");
-    // The app needs no browser permission (camera, microphone, notifications,
-    // clipboard read...). Deny every request from the renderer, so a bug or a
-    // compromised renderer cannot turn an Electron default into a capability.
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    session.defaultSession.setPermissionCheckHandler(() => false);
-    python = new PythonBridge();
-    // Register before start(): backend_ready can arrive on the first stdout
-    // chunk, and the pending profile must not be dropped.
-    python.onEvent((event) => {
-      if (event !== "backend_ready" || !pendingProfileLaunch) return;
-      const profile = pendingProfileLaunch;
-      pendingProfileLaunch = "";
-      launchProfile(profile);
-    });
-    // The product watchdog has let go of the launch; CloseAfterLaunch may exit.
-    python.onEvent((event) => {
-      if (event === "launch_armed") closeAfterLaunch.launchArmed();
-    });
-    python.start();
+  app
+    .whenReady()
+    .then(async () => {
+      // Keep the Windows taskbar button on the RiotSwitcher identity instead of
+      // inheriting Electron's default icon/AppUserModelID.
+      if (process.platform === "win32") app.setAppUserModelId("com.riotswitcher.app");
+      // The app needs no browser permission (camera, microphone, notifications,
+      // clipboard read...). Deny every request from the renderer, so a bug or a
+      // compromised renderer cannot turn an Electron default into a capability.
+      session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+      session.defaultSession.setPermissionCheckHandler(() => false);
+      python = new PythonBridge();
+      // Register before start(): backend_ready can arrive on the first stdout
+      // chunk, and the pending profile must not be dropped.
+      python.onEvent((event) => {
+        if (event !== "backend_ready" || !pendingProfileLaunch) return;
+        const profile = pendingProfileLaunch;
+        pendingProfileLaunch = "";
+        launchProfile(profile);
+      });
+      // The product watchdog has let go of the launch; CloseAfterLaunch may exit.
+      python.onEvent((event) => {
+        if (event === "launch_armed") closeAfterLaunch.launchArmed();
+      });
+      python.start();
 
-    handleCardProtocol();
-    // One line so a support report can answer "are the cards even in the
-    // build?" without guessing: the packaged exe ships them under resources.
-    log.info(`Animated cards: ${listAnimatedCards().length} in ${animatedCardDir()}`);
-    setupIpc();
+      handleCardProtocol();
+      // One line so a support report can answer "are the cards even in the
+      // build?" without guessing: the packaged exe ships them under resources.
+      log.info(`Animated cards: ${listAnimatedCards().length} in ${animatedCardDir()}`);
+      setupIpc();
 
-    appWindow = await createAppWindow(python, {
-      onCloseToTray: () => {
-        /* window stays alive; user opens from tray */
-      },
-    });
+      appWindow = await createAppWindow(python, {
+        onCloseToTray: () => {
+          /* window stays alive; user opens from tray */
+        },
+      });
 
-    setUpdateWindow(appWindow.win);
-    if (isPortableBuild()) {
-      // A portable copy runs from a temporary extraction and has no installer
-      // to hand the update to, so it replaces its own exe instead.
-      initPortableUpdater(appWindow.win);
-    } else {
-      initAutoUpdater();
-    }
-
-    createAppTray(appIconPath(), {
-      onShow: () => {
-        if (appWindow) {
-          appWindow.win.show();
-          appWindow.win.focus();
-        }
-      },
-      onQuit: () => {
-        // The window's close handler intercepts "close to tray"; clear that
-        // first or app.quit() is cancelled and the process stays alive with no
-        // window (the "exiting null" bug).
-        appWindow?.permitClose();
-        app.quit();
-      },
-    });
-
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createAppWindow(python!, { onCloseToTray: () => undefined })
-          .then((w) => (appWindow = w))
-          .catch((err) => log.error("Failed to recreate the app window:", err));
+      setUpdateWindow(appWindow.win);
+      if (isPortableBuild()) {
+        // A portable copy runs from a temporary extraction and has no installer
+        // to hand the update to, so it replaces its own exe instead.
+        initPortableUpdater(appWindow.win);
+      } else {
+        initAutoUpdater();
       }
-    });
-  });
+
+      createAppTray(appIconPath(), {
+        onShow: () => {
+          if (appWindow) {
+            appWindow.win.show();
+            appWindow.win.focus();
+          }
+        },
+        onQuit: () => {
+          // The window's close handler intercepts "close to tray"; clear that
+          // first or app.quit() is cancelled and the process stays alive with no
+          // window (the "exiting null" bug).
+          appWindow?.permitClose();
+          app.quit();
+        },
+      });
+
+      app.on("activate", () => {
+        if (BrowserWindow.getAllWindows().length === 0) {
+          createAppWindow(python!, { onCloseToTray: () => undefined })
+            .then((w) => (appWindow = w))
+            .catch((err) => log.error("Failed to recreate the app window:", err));
+        }
+      });
+    })
+    .catch((err) => log.error("Startup failed:", err));
 
   app.on("window-all-closed", () => {
     python?.stop();
@@ -245,11 +248,11 @@ function setupIpc(): void {
   // Copying a username goes through the main process on purpose: every web
   // permission is denied above, which also rejects navigator.clipboard.writeText
   // ("Write permission denied"), so the renderer button could never copy.
-  ipcMain.handle("clipboard:writeText", (_event, text: unknown) => {
+  ipcMain.handle("clipboard:writeText", async (_event, text: unknown) => {
     if (typeof text !== "string" || text.length === 0) {
       throw new Error("Nothing to copy");
     }
-    clipboard.writeText(text);
+    await clipboard.writeText(text);
   });
 
   ipcMain.handle("python:call", async (_event, method: string, params: Record<string, unknown> = {}) => {

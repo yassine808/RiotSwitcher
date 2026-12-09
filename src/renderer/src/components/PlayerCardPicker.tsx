@@ -247,7 +247,7 @@ export default function PlayerCardPicker({
               {shortcutState === "done" ? "Shortcut ready" : "Desktop shortcut"}
             </button>
             <button
-              onClick={() => void handleRandom()}
+              onClick={handleRandom}
               disabled={applying || active.length === 0}
               className="flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-semibold
                            text-white/70 hover:text-white bg-white/5 hover:bg-white/10

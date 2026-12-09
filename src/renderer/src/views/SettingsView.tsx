@@ -13,6 +13,10 @@ interface ConfigState {
   [key: string]: unknown;
 }
 
+// Backend config is untyped JSON, so a non-string value must never leak into a
+// text field as "[object Object]".
+const asString = (value: unknown, fallback = ""): string => (typeof value === "string" ? value : fallback);
+
 const SUPPORT_URL = "https://github.com/sponsors/yassine808";
 
 export default function SettingsView() {
@@ -90,8 +94,8 @@ export default function SettingsView() {
   const scalePct = Math.round((scale / SCALE_DEFAULT) * 100);
   const scaleFill = `${((scale - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100}%`;
 
-  const sourceDir = String(config.SharedSettingsSourceDirectory ?? "");
-  const sourceProfile = String(config.SharedSettingsSourceProfile ?? "");
+  const sourceDir = asString(config.SharedSettingsSourceDirectory);
+  const sourceProfile = asString(config.SharedSettingsSourceProfile);
   const sourceName = sourceDir || sourceProfile;
 
   // Scrollspy: the rail follows what you're reading; clicking a category glides to it.
@@ -135,7 +139,7 @@ export default function SettingsView() {
   // never become "active". The spacer is exactly the extra room the last section needs.
   const measureSpacer = useCallback(() => {
     const sc = scrollRef.current;
-    const last = secRefs.current[secRefs.current.length - 1];
+    const last = secRefs.current.at(-1);
     if (!sc || !last) return;
     setSpacer(Math.max(0, sc.clientHeight - last.offsetHeight - 44));
   }, []);
@@ -259,7 +263,7 @@ export default function SettingsView() {
           <SettingDropdown
             label="Launch Product"
             description="Auto-launch VALORANT or only the Riot Client"
-            value={String(config.LaunchProduct ?? "valorant")}
+            value={asString(config.LaunchProduct, "valorant")}
             options={[
               { value: "valorant", label: "VALORANT" },
               { value: "riot", label: "Riot Client" },
@@ -336,7 +340,7 @@ export default function SettingsView() {
           <SettingDropdown
             label="Language"
             description="Interface language"
-            value={String(config.Language ?? "en")}
+            value={asString(config.Language, "en")}
             options={[
               { value: "en", label: "English" },
               { value: "zh", label: "\u4E2D\u6587" },
