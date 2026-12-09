@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import PlayerCardPicker from "./PlayerCardPicker";
 
 /**
@@ -108,5 +108,53 @@ describe("PlayerCardPicker categories", () => {
     renderPicker();
 
     expect(await screen.findByText("No animated cards found")).toBeDefined();
+  });
+
+  it("scales a tile on hover and restores it on leave", async () => {
+    renderPicker();
+
+    const tile = (await screen.findByText("Astra")).closest("button") as HTMLButtonElement;
+    fireEvent.mouseEnter(tile);
+    expect(tile.style.transform).toBe("scale(1.04)");
+
+    fireEvent.mouseLeave(tile);
+    expect(tile.style.transform).toBe("scale(1)");
+  });
+
+  it("treats an image error as loaded so the skeleton is removed", async () => {
+    renderPicker();
+
+    const tile = (await screen.findByText("Astra")).closest("button") as HTMLButtonElement;
+    expect(tile.querySelector(".picker-card-skeleton")).not.toBeNull();
+
+    fireEvent.error(tile.querySelector("img") as HTMLImageElement);
+    await waitFor(() => expect(tile.querySelector(".picker-card-skeleton")).toBeNull());
+  });
+
+  it("returns the shortcut button to idle two seconds after success", async () => {
+    const createProfileShortcut = vi.fn(async () => ({ path: "C:\\Users\\Yassine\\Desktop\\Alpha.lnk" }));
+    window.electronAPI = { getAnimatedCards, createProfileShortcut } as unknown as Window["electronAPI"];
+
+    renderPicker();
+    const button = await screen.findByRole("button", { name: /desktop shortcut/i });
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(button);
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(screen.getByText("Shortcut ready")).toBeDefined();
+
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+
+      expect(screen.getByText("Desktop shortcut")).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

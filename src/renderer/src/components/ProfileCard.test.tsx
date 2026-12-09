@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, fireEvent, cleanup, waitFor, act } from "@testing-library/react";
 import ProfileCard from "./ProfileCard";
 import type { Profile } from "../types/profile";
 
@@ -278,6 +278,40 @@ describe("ProfileCard copy username", () => {
 
     await waitFor(() => expect(copyText).toHaveBeenCalledWith("Alpha#EUW"));
     await waitFor(() => expect(copyButton(container).classList.contains("is-copied")).toBe(true));
+  });
+
+  it("clears the copied confirmation once its timer fires", async () => {
+    vi.useFakeTimers();
+    try {
+      const copyText = vi.fn(async () => undefined);
+      (window as unknown as { electronAPI: unknown }).electronAPI = { copyText };
+      const { container } = render(
+        <ProfileCard
+          profile={makeProfile(CARD_A)}
+          running={false}
+          launchState="idle"
+          onLaunch={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+
+      const button = copyButton(container);
+      fireEvent.click(button);
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(button.classList.contains("is-copied")).toBe(true);
+
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+
+      expect(button.classList.contains("is-copied")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stays honest when the write fails instead of pretending it copied", async () => {

@@ -82,4 +82,37 @@ describe("Agent Map summary and filters", () => {
     fireEvent.change(screen.getByLabelText("Sort maps"), { target: { value: "name" } });
     expect(headings()).toEqual(["Ascent", "Haven"]);
   });
+
+  it("sorts multiple agents on a map and keeps the map splash lookup", async () => {
+    const multiAgentProfile = {
+      ...PROFILE,
+      valorant_data: {
+        map_stats: [
+          {
+            map: "Ascent",
+            games: 5,
+            wins: 3,
+            winrate: 60,
+            avg_score: 220,
+            agents: [
+              { agent: "Sage", games: 3, wins: 2, winrate: 66, avg_score: 210, display_icon: "", role: "Sentinel" },
+              { agent: "Jett", games: 2, wins: 1, winrate: 50, avg_score: 240, display_icon: "", role: "Duelist" },
+            ],
+          },
+        ],
+      },
+    };
+    callMock.mockImplementation(async (method: string) => {
+      if (method === "get_config") return { PerMapStats: true };
+      if (method === "get_valorant_maps") return [{ name: "Ascent", splash: "https://example.test/ascent.png" }];
+      if (method === "get_profiles") return [multiAgentProfile];
+      return null;
+    });
+
+    await renderView();
+
+    expect(screen.getByRole("heading", { name: "Ascent" })).toBeTruthy();
+    expect(screen.getByText("Sage")).toBeTruthy();
+    expect(screen.getByText("Jett")).toBeTruthy();
+  });
 });

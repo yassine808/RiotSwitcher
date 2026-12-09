@@ -22,3 +22,9 @@
 - Done: renderer pass committed as `0656ca0` (memoized grid/tiles/cards, O(n) order lookups, stable reorder callback, timer cleanup); backend pass committed as `985ebba` (one process snapshot per kill-wait poll, cached loopback TLS context, regression test).
 - Verified: `tsc -p tsconfig.web.json` exit 0; eslint renderer exit 0; renderer tests 71/71; prettier clean; pytest 244 passed; ruff and compileall clean; full Vitest 121/122 with only the known Windows `portableUpdate` EPERM flake (6/6 alone).
 - Next: production build, push, confirm the Sonar scan keeps 0 issues and a passing gate.
+
+### 2026-12-09 — Restore the Sonar gate after the performance pass
+- Goal: keep the scan at 0 issues and new-code coverage at or above 80% after the performance commits.
+- Done: restored `# NOSONAR` on `ssl.create_default_context()` on the line Sonar reports for `python:S5527`; added tests for the optimized paths (stdout chunk parsing, HomeView reorder, picker/card timers, agent sorting, grid live-order preview).
+- Verified: targeted coverage shows 0 uncovered new lines in the six changed source files; `typecheck`, `lint`, `format:check`, `ruff`, `compileall` exit 0; `pytest` 244 passed; targeted Vitest 38/38.
+- Next: push and confirm the Sonar scan keeps 0 issues with a passing gate.
