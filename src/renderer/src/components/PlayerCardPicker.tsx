@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { X, Shuffle, Monitor, Check } from "lucide-react";
 import { useIPC } from "../hooks/useIPC";
 import { useToast } from "../lib/toast";
@@ -35,6 +35,98 @@ const CATEGORIES: { id: Category; label: string }[] = [
   { id: "static", label: "Normal" },
 ];
 
+interface CardTileProps {
+  card: PlayerCard;
+  loaded: boolean;
+  current: boolean;
+  index: number;
+  applying: boolean;
+  onSelect: (card: PlayerCard) => void;
+  onLoaded: (url: string) => void;
+}
+
+// One tile is memoized so a single image finishing load (loadedArt update) only
+// re-renders that tile instead of the whole catalogue grid.
+const CardTile = memo(function CardTile({
+  card,
+  loaded,
+  current,
+  index,
+  applying,
+  onSelect,
+  onLoaded,
+}: Readonly<CardTileProps>) {
+  return (
+    <button
+      onClick={() => {
+        onSelect(card);
+      }}
+      disabled={applying}
+      className={`relative ${TILE_SHAPE} rounded-md overflow-hidden border-2 transition-all
+                 disabled:opacity-40 group bg-white/[0.03] ${
+                   current
+                     ? "border-riot-red shadow-[0_0_12px_rgba(255,70,85,0.4)]"
+                     : "border-transparent hover:border-white/30"
+                 }`}
+      style={{
+        animation: `cardIn 0.35s ease-out ${index * 0.03}s both`,
+        transition: "transform 0.2s ease, border-color 0.2s ease",
+      }}
+      onMouseEnter={(e) => {
+        (e.currentTarget as HTMLElement).style.transform = "scale(1.04)";
+      }}
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLElement).style.transform = "scale(1)";
+      }}
+    >
+      {!loaded && (
+        <div
+          className="picker-card-skeleton absolute inset-0"
+          style={{ animationDelay: `${-index * 120}ms` }}
+          aria-hidden="true"
+        />
+      )}
+      <img
+        src={card.largeArt}
+        alt={card.displayName}
+        className={`w-full h-full object-cover transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => onLoaded(card.largeArt)}
+        onError={() => onLoaded(card.largeArt)}
+      />
+      <div
+        className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent
+                      opacity-0 group-hover:opacity-100 transition-opacity"
+      />
+      <span
+        className="absolute bottom-1 left-1 right-1 text-[9px] font-semibold text-white/80
+                       truncate opacity-0 group-hover:opacity-100 transition-opacity"
+      >
+        {card.displayName}
+      </span>
+      {current && (
+        <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-riot-red flex items-center justify-center">
+          <svg
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="white"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+        </div>
+      )}
+    </button>
+  );
+});
+
 export default function PlayerCardPicker({
   profileName,
   currentCardUrl,
@@ -53,6 +145,16 @@ export default function PlayerCardPicker({
   // New profiles start with an animated card, so the picker opens on that tab
   // and the static catalogue lives one click away.
   const [category, setCategory] = useState<Category>("animated");
+  // The "Shortcut ready" reset timer must not outlive the picker.
+  const shortcutTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  useEffect(() => {
+    const timers = shortcutTimers.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const markLoaded = useCallback((url: string) => {
     setLoadedArt((current) => (current[url] ? current : { ...current, [url]: true }));
@@ -109,7 +211,11 @@ export default function PlayerCardPicker({
         message: result.path,
         duration: 3000,
       });
-      setTimeout(() => setShortcutState("idle"), 2000);
+      const timer = setTimeout(() => {
+        shortcutTimers.current.delete(timer);
+        setShortcutState("idle");
+      }, 2000);
+      shortcutTimers.current.add(timer);
     } catch (e) {
       console.error("Failed to create desktop shortcut", e);
       setShortcutState("idle");
@@ -140,77 +246,18 @@ export default function PlayerCardPicker({
   } else {
     gridContent = (
       <div className="grid grid-cols-4 gap-2">
-        {filtered.map((card, index) => {
-          const loaded = loadedArt[card.largeArt] === true;
-          return (
-            <button
-              key={card.uuid}
-              onClick={() => void handleSelect(card)}
-              disabled={applying}
-              className={`relative ${TILE_SHAPE} rounded-md overflow-hidden border-2 transition-all
-                         disabled:opacity-40 group bg-white/[0.03] ${
-                           card.largeArt === currentCardUrl
-                             ? "border-riot-red shadow-[0_0_12px_rgba(255,70,85,0.4)]"
-                             : "border-transparent hover:border-white/30"
-                         }`}
-              style={{
-                animation: `cardIn 0.35s ease-out ${index * 0.03}s both`,
-                transition: "transform 0.2s ease, border-color 0.2s ease",
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLElement).style.transform = "scale(1.04)";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLElement).style.transform = "scale(1)";
-              }}
-            >
-              {!loaded && (
-                <div
-                  className="picker-card-skeleton absolute inset-0"
-                  style={{ animationDelay: `${-index * 120}ms` }}
-                  aria-hidden="true"
-                />
-              )}
-              <img
-                src={card.largeArt}
-                alt={card.displayName}
-                className={`w-full h-full object-cover transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
-                loading="lazy"
-                decoding="async"
-                onLoad={() => markLoaded(card.largeArt)}
-                onError={() => markLoaded(card.largeArt)}
-              />
-              <div
-                className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent
-                              opacity-0 group-hover:opacity-100 transition-opacity"
-              />
-              <span
-                className="absolute bottom-1 left-1 right-1 text-[9px] font-semibold text-white/80
-                               truncate opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                {card.displayName}
-              </span>
-              {card.largeArt === currentCardUrl && (
-                <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-riot-red flex items-center justify-center">
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
-                </div>
-              )}
-            </button>
-          );
-        })}
+        {filtered.map((card, index) => (
+          <CardTile
+            key={card.uuid}
+            card={card}
+            loaded={loadedArt[card.largeArt] === true}
+            current={card.largeArt === currentCardUrl}
+            index={index}
+            applying={applying}
+            onSelect={handleSelect}
+            onLoaded={markLoaded}
+          />
+        ))}
       </div>
     );
   }

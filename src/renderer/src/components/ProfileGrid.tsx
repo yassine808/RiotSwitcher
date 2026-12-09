@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Profile } from "../types/profile";
 import type { LaunchState } from "../hooks/useProfileLaunch";
 import { SortableEngine } from "../lib/sortable";
@@ -33,7 +33,7 @@ interface SortableItemProps {
   onSignOut?: (name: string) => void;
 }
 
-function SortableItem({
+const SortableItem = memo(function SortableItem({
   name,
   index,
   order,
@@ -91,9 +91,9 @@ function SortableItem({
       />
     </div>
   );
-}
+});
 
-export default function ProfileGrid({
+function ProfileGrid({
   profiles,
   loading,
   launchState = "idle",
@@ -104,7 +104,7 @@ export default function ProfileGrid({
   onSignOut,
   onReorder,
 }: Readonly<Props>) {
-  const activeProfileName = profiles.find((p) => p.is_running)?.profile_name ?? null;
+  const activeProfileName = useMemo(() => profiles.find((p) => p.is_running)?.profile_name ?? null, [profiles]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
@@ -112,6 +112,7 @@ export default function ProfileGrid({
   const [liveOrder, setLiveOrder] = useState<string[] | null>(null);
 
   const dataNames = useMemo(() => profiles.map((p) => p.profile_name), [profiles]);
+  const dataNameSet = useMemo(() => new Set(dataNames), [dataNames]);
 
   // The DOM order never changes (moving nodes would replay every card's intro animation);
   // the visual order is applied with CSS `order`. State, not a ref, because this
@@ -119,19 +120,29 @@ export default function ProfileGrid({
   const [domNames, setDomNames] = useState<string[]>(() => profiles.map((profile) => profile.profile_name));
   useEffect(() => {
     setDomNames((current) => {
+      const currentSet = new Set(current);
       const next = [
-        ...current.filter((name) => dataNames.includes(name)),
-        ...dataNames.filter((name) => !current.includes(name)),
+        ...current.filter((name) => dataNameSet.has(name)),
+        ...dataNames.filter((name) => !currentSet.has(name)),
       ];
       return next.length === current.length && next.every((name, i) => name === current[i]) ? current : next;
     });
-  }, [dataNames]);
+  }, [dataNames, dataNameSet]);
 
   const visualNames = useMemo(() => {
     if (!liveOrder) return dataNames;
-    const kept = liveOrder.filter((n) => dataNames.includes(n));
-    return [...kept, ...dataNames.filter((n) => !kept.includes(n))];
-  }, [liveOrder, dataNames]);
+    const liveSet = new Set(liveOrder);
+    const kept = liveOrder.filter((n) => dataNameSet.has(n));
+    return [...kept, ...dataNames.filter((n) => !liveSet.has(n))];
+  }, [liveOrder, dataNames, dataNameSet]);
+
+  const orderByName = useMemo(() => {
+    const result = new Map<string, number>();
+    visualNames.forEach((name, i) => {
+      if (!result.has(name)) result.set(name, i + 1);
+    });
+    return result;
+  }, [visualNames]);
 
   const byName = useMemo(() => new Map(profiles.map((p) => [p.profile_name, p])), [profiles]);
   const onReorderRef = useRef(onReorder);
@@ -188,7 +199,7 @@ export default function ProfileGrid({
                 key={name}
                 name={name}
                 index={domIndex}
-                order={visualNames.indexOf(name) + 1}
+                order={orderByName.get(name) ?? 0}
                 engine={engine}
                 profile={p}
                 activeProfileName={activeProfileName}
@@ -203,3 +214,5 @@ export default function ProfileGrid({
     </div>
   );
 }
+
+export default memo(ProfileGrid);

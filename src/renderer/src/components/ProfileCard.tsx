@@ -224,6 +224,16 @@ export default function ProfileCard({
   const rankName = VALORANT_TIER_NAMES[tier] ?? "Unranked";
   const agentIcon = agentIconFor(vd);
   const [copied, setCopied] = useState(false);
+  // The "copied" confirmation reset must not run after the card is gone.
+  const copyTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  useEffect(() => {
+    const timers = copyTimers.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   // Tall portrait art (the 1:2 "large" player cards) is shown whole, fitted to the width.
   // Anything else (wide / square art) keeps the cover crop so it still fills the card.
@@ -275,7 +285,11 @@ export default function ProfileCard({
       if (bridge?.copyText) await bridge.copyText(profile.profile_name);
       else await navigator.clipboard.writeText(profile.profile_name);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      const timer = setTimeout(() => {
+        copyTimers.current.delete(timer);
+        setCopied(false);
+      }, 1500);
+      copyTimers.current.add(timer);
     } catch (err) {
       console.error("copy username failed", err);
     }

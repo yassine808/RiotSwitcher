@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Map as MapIcon, Search, Trophy } from "lucide-react";
 import { SettingToggle } from "../components/SettingToggle";
 import { useIPC } from "../hooks/useIPC";
@@ -117,7 +117,11 @@ function AgentRow({ agent }: Readonly<{ agent: MapStat["agents"][number] }>) {
   );
 }
 
-function MapCard({ stat, index, splash }: Readonly<{ stat: MapStat; index: number; splash: string }>) {
+const MapCard = memo(function MapCard({
+  stat,
+  index,
+  splash,
+}: Readonly<{ stat: MapStat; index: number; splash: string }>) {
   return (
     <article
       className="view-card rounded-md bg-bg-card border border-white/10 overflow-hidden
@@ -161,7 +165,7 @@ function MapCard({ stat, index, splash }: Readonly<{ stat: MapStat; index: numbe
       </div>
     </article>
   );
-}
+});
 
 export default function AgentMapView() {
   const { call, onEvent } = useIPC();
@@ -241,8 +245,12 @@ export default function AgentMapView() {
         agents = agents.filter((agent) => agent.agent.toLowerCase().includes(needle));
         if (agents.length === 0) continue;
       }
-      agents = [...agents].sort((a, b) => b.games - a.games || b.winrate - a.winrate || a.agent.localeCompare(b.agent));
-      filtered.push(agents === stat.agents ? stat : { ...stat, agents });
+      const sorted = [...agents].sort(
+        (a, b) => b.games - a.games || b.winrate - a.winrate || a.agent.localeCompare(b.agent),
+      );
+      // Reuse the source stat when nothing changed, so memoized MapCards can skip.
+      const unchanged = sorted.length === agents.length && sorted.every((agent, i) => agent === agents[i]);
+      filtered.push(unchanged && agents === stat.agents ? stat : { ...stat, agents: sorted });
     }
     filtered.sort((a, b) => {
       if (sort === "winrate") return b.winrate - a.winrate || b.games - a.games;
@@ -252,7 +260,16 @@ export default function AgentMapView() {
     return filtered;
   }, [mapStats, query, sort]);
 
-  const splashFor = useCallback((mapName: string) => maps.find((m) => m.name === mapName)?.splash ?? "", [maps]);
+  // First entry wins, matching the old maps.find() lookup exactly.
+  const splashByName = useMemo(() => {
+    const byName = new Map<string, string>();
+    for (const map of maps) {
+      if (!byName.has(map.name)) byName.set(map.name, map.splash);
+    }
+    return byName;
+  }, [maps]);
+
+  const splashFor = useCallback((mapName: string) => splashByName.get(mapName) ?? "", [splashByName]);
 
   const loadProfiles = useCallback(async () => {
     const list = (await call<Profile[]>("get_profiles")) ?? [];
@@ -291,7 +308,7 @@ export default function AgentMapView() {
       .finally(() => setRefreshing(false));
   }, [call, selected]);
 
-  const eligible = profiles.filter((p) => Boolean(p.valorant_puuid));
+  const eligible = useMemo(() => profiles.filter((p) => Boolean(p.valorant_puuid)), [profiles]);
   const showMaps = enabled && !error && eligible.length > 0 && mapStats.length > 0;
 
   return (

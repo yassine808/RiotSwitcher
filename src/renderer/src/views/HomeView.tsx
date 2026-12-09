@@ -187,23 +187,21 @@ export default function HomeView() {
   }, [pendingValorant, call, launch, signOut]);
 
   const handleReorder = useCallback(
-    async (names: string[]) => {
+    (names: string[]) => {
       // optimistic: show the new order immediately, then persist it
       setProfiles((prev) => {
         const byName = new Map(prev.map((p) => [p.profile_name, p]));
+        const nameSet = new Set(names);
         const ordered = names.map((n) => byName.get(n)).filter((p): p is Profile => !!p);
-        return [...ordered, ...prev.filter((p) => !names.includes(p.profile_name))];
+        return [...ordered, ...prev.filter((p) => !nameSet.has(p.profile_name))];
       });
-      try {
-        await call("reorder_profiles", { names });
-      } catch (e) {
+      call("reorder_profiles", { names }).catch((e) => {
         console.error("reorder failed", e);
         toast.show({ kind: "error", title: "Couldn't save order", message: String(e) });
-        void load();
-      }
+        load().catch(() => undefined);
+      });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [call, load],
+    [call, load, toast],
   );
 
   const handleModifyCard = useCallback((p: Profile) => {
@@ -249,7 +247,7 @@ export default function HomeView() {
         onDelete={handleDelete}
         onModifyCard={handleModifyCard}
         onSignOut={signOut}
-        onReorder={(names) => void handleReorder(names)}
+        onReorder={handleReorder}
       />
 
       {!loading && profiles.length === 0 && (
